@@ -1,0 +1,241 @@
+import { useState, useEffect } from 'react';
+import { Plus, Trash2, Edit2, Search } from 'lucide-react';
+import api from '../lib/axios';
+import toast from 'react-hot-toast';
+import { format } from 'date-fns';
+
+export default function Students() {
+    const [students, setStudents] = useState([]);
+    const [courses, setCourses] = useState([]);
+    const [batches, setBatches] = useState([]);
+    const [isModalOpen, setIsModalOpen] = useState(false);
+    const [searchTerm, setSearchTerm] = useState('');
+
+    const [formData, setFormData] = useState({
+        name: '', email: '', phone: '', address: '', course: '', batch: ''
+    });
+
+    const [filteredBatches, setFilteredBatches] = useState([]);
+
+    useEffect(() => {
+        fetchData();
+    }, []);
+
+    const fetchData = async () => {
+        try {
+            const [studentsRes, coursesRes, batchesRes] = await Promise.all([
+                api.get('/students'),
+                api.get('/courses'),
+                api.get('/batches')
+            ]);
+            setStudents(studentsRes.data);
+            setCourses(coursesRes.data);
+            setBatches(batchesRes.data);
+        } catch (error) {
+            toast.error('Failed to load data');
+        }
+    };
+
+    // Filter batches when course selection changes
+    useEffect(() => {
+        if (formData.course) {
+            setFilteredBatches(batches.filter(b => b.course?._id === formData.course));
+        } else {
+            setFilteredBatches([]);
+        }
+    }, [formData.course, batches]);
+
+    const handleSubmit = async (e) => {
+        e.preventDefault();
+        try {
+            await api.post('/students', formData);
+            toast.success('Student added successfully');
+            setFormData({ name: '', email: '', phone: '', address: '', course: '', batch: '' });
+            setIsModalOpen(false);
+            fetchData();
+        } catch (error) {
+            toast.error(error.response?.data?.message || 'Failed to add student');
+        }
+    };
+
+    const handleDelete = async (id) => {
+        if (!window.confirm('Are you sure you want to delete this student?')) return;
+        try {
+            await api.delete(`/students/${id}`);
+            toast.success('Student deleted');
+            fetchData();
+        } catch (error) {
+            toast.error('Failed to delete student');
+        }
+    };
+
+    const filteredStudents = students.filter(student =>
+        student.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        student.phone.includes(searchTerm) ||
+        student.email?.toLowerCase().includes(searchTerm.toLowerCase())
+    );
+
+    return (
+        <div className="space-y-6">
+            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+                <div>
+                    <h1 className="text-2xl font-bold tracking-tight text-gray-900">Students Record</h1>
+                    <p className="text-sm text-gray-500 mt-1">Manage admissions, details, and active status</p>
+                </div>
+                <div className="flex items-center gap-3 w-full sm:w-auto">
+                    <div className="relative flex-1 sm:w-64">
+                        <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                            <Search className="h-4 w-4 text-gray-400" />
+                        </div>
+                        <input
+                            type="text"
+                            placeholder="Search students..."
+                            value={searchTerm}
+                            onChange={(e) => setSearchTerm(e.target.value)}
+                            className="w-full pl-9 pr-4 py-2 bg-white border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-colors"
+                        />
+                    </div>
+                    <button
+                        onClick={() => setIsModalOpen(true)}
+                        className="bg-primary hover:bg-primary/90 text-white px-4 py-2 rounded-lg text-sm font-medium flex items-center transition-colors shadow-sm whitespace-nowrap"
+                    >
+                        <Plus className="h-4 w-4 sm:mr-2" />
+                        <span className="hidden sm:inline">Add Student</span>
+                    </button>
+                </div>
+            </div>
+
+            {isModalOpen && (
+                <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4 backdrop-blur-sm">
+                    <div className="bg-white rounded-xl shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto animate-in fade-in zoom-in-95">
+                        <div className="p-6 border-b border-gray-100 flex justify-between items-center sticky top-0 bg-white z-10">
+                            <div>
+                                <h2 className="text-xl font-bold text-gray-900">New Admission</h2>
+                                <p className="text-sm text-gray-500 mt-1">Enter student details</p>
+                            </div>
+                        </div>
+                        <div className="p-6">
+                            <form onSubmit={handleSubmit} className="space-y-6">
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                    <div>
+                                        <label className="block text-sm font-medium text-gray-700 mb-1.5">Full Name</label>
+                                        <input required type="text" value={formData.name} onChange={e => setFormData({ ...formData, name: e.target.value })} className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all" />
+                                    </div>
+                                    <div>
+                                        <label className="block text-sm font-medium text-gray-700 mb-1.5">Email Address</label>
+                                        <input type="email" value={formData.email} onChange={e => setFormData({ ...formData, email: e.target.value })} className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all" />
+                                    </div>
+                                    <div>
+                                        <label className="block text-sm font-medium text-gray-700 mb-1.5">Phone Number</label>
+                                        <input required type="text" value={formData.phone} onChange={e => setFormData({ ...formData, phone: e.target.value })} className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all" />
+                                    </div>
+                                    <div>
+                                        <label className="block text-sm font-medium text-gray-700 mb-1.5">Course</label>
+                                        <select required value={formData.course} onChange={e => setFormData({ ...formData, course: e.target.value, batch: '' })} className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all bg-white">
+                                            <option value="">Select a course</option>
+                                            {courses.map(c => <option key={c._id} value={c._id}>{c.name}</option>)}
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label className="block text-sm font-medium text-gray-700 mb-1.5">Batch</label>
+                                        <select required value={formData.batch} onChange={e => setFormData({ ...formData, batch: e.target.value })} disabled={!formData.course} className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all bg-white disabled:bg-gray-50 disabled:text-gray-400">
+                                            <option value="">{formData.course ? 'Select a batch' : 'Select a course first'}</option>
+                                            {filteredBatches.map(b => <option key={b._id} value={b._id}>{b.name}</option>)}
+                                        </select>
+                                    </div>
+                                    <div className="md:col-span-2">
+                                        <label className="block text-sm font-medium text-gray-700 mb-1.5">Address</label>
+                                        <textarea value={formData.address} onChange={e => setFormData({ ...formData, address: e.target.value })} rows="2" className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all"></textarea>
+                                    </div>
+                                </div>
+
+                                <div className="flex justify-end gap-3 pt-4 border-t border-gray-100">
+                                    <button type="button" onClick={() => setIsModalOpen(false)} className="px-5 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-100 rounded-lg transition-colors">Cancel</button>
+                                    <button type="submit" className="px-5 py-2.5 text-sm font-medium text-white bg-primary hover:bg-primary/90 rounded-lg transition-colors shadow-sm">Admit Student</button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+                <div className="overflow-x-auto">
+                    <table className="w-full text-left whitespace-nowrap">
+                        <thead>
+                            <tr className="bg-gray-50/50 border-b border-gray-200">
+                                <th className="px-6 py-4 text-xs font-semibold text-gray-500 uppercase tracking-wider">Student Profile</th>
+                                <th className="px-6 py-4 text-xs font-semibold text-gray-500 uppercase tracking-wider">Contact</th>
+                                <th className="px-6 py-4 text-xs font-semibold text-gray-500 uppercase tracking-wider">Course Info</th>
+                                <th className="px-6 py-4 text-xs font-semibold text-gray-500 uppercase tracking-wider">Fees / Due</th>
+                                <th className="px-6 py-4 text-xs font-semibold text-gray-500 uppercase tracking-wider">Status</th>
+                                <th className="px-6 py-4 text-xs font-semibold text-gray-500 uppercase tracking-wider text-right">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody className="divide-y divide-gray-200">
+                            {filteredStudents.length === 0 ? (
+                                <tr>
+                                    <td colSpan="5" className="px-6 py-12 text-center text-gray-500">
+                                        <div className="flex flex-col items-center">
+                                            <p className="text-sm font-medium text-gray-900">No students found</p>
+                                            <p className="text-sm text-gray-500 mt-1">Try adjusting your search or add a new student.</p>
+                                        </div>
+                                    </td>
+                                </tr>
+                            ) : (
+                                filteredStudents.map((student) => (
+                                    <tr key={student._id} className="hover:bg-gray-50/50 transition-colors">
+                                        <td className="px-6 py-4">
+                                            <div className="flex items-center">
+                                                <div className="h-10 w-10 flex-shrink-0 rounded-full bg-primary/10 flex items-center justify-center text-primary font-bold">
+                                                    {student.name.charAt(0).toUpperCase()}
+                                                </div>
+                                                <div className="ml-4">
+                                                    <div className="text-sm font-medium text-gray-900">{student.name}</div>
+                                                    <div className="text-xs text-gray-500">Admitted: {format(new Date(student.admissionDate), 'MMM dd, yyyy')}</div>
+                                                </div>
+                                            </div>
+                                        </td>
+                                        <td className="px-6 py-4">
+                                            <div className="text-sm text-gray-900">{student.phone}</div>
+                                            <div className="text-xs text-gray-500">{student.email || 'N/A'}</div>
+                                        </td>
+                                        <td className="px-6 py-4">
+                                            <div className="text-sm text-gray-900">{student.course?.name || 'Unknown'}</div>
+                                            <div className="text-xs text-gray-500">{student.batch?.name || 'No Batch'}</div>
+                                        </td>
+                                        <td className="px-6 py-4">
+                                            <div className="text-sm font-medium text-gray-900">
+                                                ₹{student.course?.totalFees?.toLocaleString() || 0}
+                                            </div>
+                                            <div className="text-xs">
+                                                <span className="text-emerald-600">Paid: ₹{student.totalPaid?.toLocaleString() || 0}</span>
+                                                <span className="mx-1 text-gray-300">|</span>
+                                                <span className="text-red-600 font-medium">Due: ₹{student.dueAmount?.toLocaleString() || 0}</span>
+                                            </div>
+                                        </td>
+                                        <td className="px-6 py-4">
+                                            <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${student.status === 'active' ? 'bg-emerald-100 text-emerald-800' :
+                                                student.status === 'completed' ? 'bg-blue-100 text-blue-800' :
+                                                    'bg-red-100 text-red-800'
+                                                }`}>
+                                                {student.status.charAt(0).toUpperCase() + student.status.slice(1)}
+                                            </span>
+                                        </td>
+                                        <td className="px-6 py-4 text-sm text-right">
+                                            <div className="flex justify-end gap-2">
+                                                <button onClick={() => handleDelete(student._id)} className="text-gray-400 hover:text-red-600 p-2 hover:bg-red-50 rounded-lg transition-colors" title="Delete">
+                                                    <Trash2 className="h-4 w-4" />
+                                                </button>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                ))
+                            )}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    );
+}
