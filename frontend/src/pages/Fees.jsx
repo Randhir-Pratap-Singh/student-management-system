@@ -1,5 +1,5 @@
-import { useState, useEffect } from 'react';
-import { Plus, Trash2, Search, Receipt } from 'lucide-react';
+import { useState, useEffect, useRef } from 'react';
+import { Plus, Search, Receipt, Printer } from 'lucide-react';
 import api from '../lib/axios';
 import toast from 'react-hot-toast';
 import { format } from 'date-fns';
@@ -9,6 +9,7 @@ export default function Fees() {
     const [students, setStudents] = useState([]);
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [searchTerm, setSearchTerm] = useState('');
+    const [selectedFeeForPrint, setSelectedFeeForPrint] = useState(null);
 
     const [formData, setFormData] = useState({
         student: '', amountPaid: '', paymentMode: 'Cash', receiptNumber: '', remarks: ''
@@ -47,15 +48,12 @@ export default function Fees() {
         }
     };
 
-    const handleDelete = async (id) => {
-        if (!window.confirm('Are you sure you want to delete this fee record?')) return;
-        try {
-            await api.delete(`/fees/${id}`);
-            toast.success('Fee record deleted');
-            fetchData();
-        } catch (error) {
-            toast.error('Failed to delete transaction');
-        }
+
+    const handlePrint = (fee) => {
+        setSelectedFeeForPrint(fee);
+        setTimeout(() => {
+            window.print();
+        }, 100);
     };
 
     const filteredFees = fees.filter(fee =>
@@ -65,12 +63,72 @@ export default function Fees() {
 
     return (
         <div className="space-y-6">
-            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-                <div>
+            {/* Printable Receipt Template (Hidden in UI) */}
+            <div className="hidden print:block fixed inset-0 bg-white z-[9999]">
+                {selectedFeeForPrint && (
+                    <div className="p-10 max-w-2xl mx-auto border-2 border-gray-100 rounded-xl">
+                        <div className="text-center border-b-2 border-gray-100 pb-6 mb-6">
+                            <h1 className="text-3xl font-black tracking-tighter text-gray-900 border-2 border-black inline-block px-4 py-1 mb-2">FEE RECEIPT</h1>
+                            <p className="text-lg font-bold text-gray-700">STUDENT MANAGEMENT SYSTEM</p>
+                            <p className="text-sm text-gray-500">Official Payment Confirmation</p>
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-8 mb-8">
+                            <div>
+                                <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1">Receipt Number</p>
+                                <p className="text-sm font-mono font-bold text-gray-900">{selectedFeeForPrint.receiptNumber}</p>
+                            </div>
+                            <div className="text-right">
+                                <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1">Payment Date</p>
+                                <p className="text-sm font-bold text-gray-900">{format(new Date(selectedFeeForPrint.paymentDate), 'MMM dd, yyyy · hh:mm a')}</p>
+                            </div>
+                        </div>
+
+                        <div className="bg-gray-50 p-6 rounded-xl mb-8 border border-gray-100">
+                            <div className="grid grid-cols-2 gap-y-4">
+                                <div>
+                                    <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-0.5">Student Name</p>
+                                    <p className="text-base font-bold text-gray-900">{selectedFeeForPrint.student?.name}</p>
+                                </div>
+                                <div>
+                                    <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-0.5">Contact Number</p>
+                                    <p className="text-base font-bold text-gray-900">{selectedFeeForPrint.student?.phone || 'N/A'}</p>
+                                </div>
+                                <div>
+                                    <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-0.5">Amount Paid</p>
+                                    <p className="text-xl font-black text-gray-900">₹{selectedFeeForPrint.amountPaid}</p>
+                                </div>
+                                <div>
+                                    <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-0.5">Payment Mode</p>
+                                    <p className="text-base font-bold text-gray-900 uppercase">{selectedFeeForPrint.paymentMode}</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="mb-10">
+                            <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1">Remarks</p>
+                            <p className="text-sm text-gray-700 italic border-l-4 border-gray-200 pl-4">{selectedFeeForPrint.remarks || 'No additional remarks provided.'}</p>
+                        </div>
+
+                        <div className="flex justify-between items-end mt-20 pt-10 border-t border-gray-100">
+                            <div className="text-[10px] text-gray-400">
+                                This is a computer-generated receipt.
+                            </div>
+                            <div className="text-center w-40">
+                                <div className="border-b border-gray-900 mb-2 h-10"></div>
+                                <p className="text-[10px] font-bold text-gray-900 uppercase">Authorized Signature</p>
+                            </div>
+                        </div>
+                    </div>
+                )}
+            </div>
+
+            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 print:hidden">
+                <div className="print:hidden">
                     <h1 className="text-2xl font-bold tracking-tight text-gray-900">Fee Collection</h1>
                     <p className="text-sm text-gray-500 mt-1">Record payments and view transaction history</p>
                 </div>
-                <div className="flex items-center gap-3 w-full sm:w-auto">
+                <div className="flex items-center gap-3 w-full sm:w-auto print:hidden">
                     <div className="relative flex-1 sm:w-64">
                         <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
                             <Search className="h-4 w-4 text-gray-400" />
@@ -94,7 +152,7 @@ export default function Fees() {
             </div>
 
             {isModalOpen && (
-                <div className="fixed inset-0 bg-black/50 flex flex-col items-center justify-center z-50 p-4 backdrop-blur-sm">
+                <div className="fixed inset-0 bg-black/50 flex flex-col items-center justify-center z-50 p-4 backdrop-blur-sm print:hidden">
                     <div className="bg-white rounded-xl shadow-2xl w-full max-w-lg p-6 max-h-[90vh] overflow-y-auto animate-in fade-in zoom-in-95">
                         <h2 className="text-xl font-bold mb-6 text-gray-900 border-b border-gray-100 pb-4">Record New Payment</h2>
                         <form onSubmit={handleSubmit} className="space-y-5">
@@ -168,12 +226,12 @@ export default function Fees() {
                 </div>
             )}
 
-            <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+            <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden print:hidden">
                 <div className="overflow-x-auto">
                     <table className="w-full text-left whitespace-nowrap">
                         <thead>
                             <tr className="bg-gray-50/50 border-b border-gray-200">
-                                <th className="px-6 py-4 text-xs font-semibold text-gray-500 uppercase tracking-wider">Transaction Details</th>
+                                <th className="px-6 py-4 text-xs font-semibold text-gray-500 uppercase tracking-wider">Student ID</th>
                                 <th className="px-6 py-4 text-xs font-semibold text-gray-500 uppercase tracking-wider">Student Profile</th>
                                 <th className="px-6 py-4 text-xs font-semibold text-gray-500 uppercase tracking-wider">Amount & Mode</th>
                                 <th className="px-6 py-4 text-xs font-semibold text-gray-500 uppercase tracking-wider">Date Signed</th>
@@ -197,11 +255,10 @@ export default function Fees() {
                                         <td className="px-6 py-4">
                                             <div className="flex items-center gap-3">
                                                 <div className="h-8 w-8 rounded-lg bg-indigo-50 flex items-center justify-center">
-                                                    <Receipt className="h-4 w-4 text-indigo-600" />
+                                                    <Search className="h-4 w-4 text-indigo-600" />
                                                 </div>
-                                                <div>
-                                                    <div className="text-sm font-medium text-gray-900 font-mono uppercase">{fee.receiptNumber}</div>
-                                                    <div className="text-xs text-gray-500 truncate max-w-[150px]">{fee.remarks || 'No remarks'}</div>
+                                                <div className="text-sm font-bold text-gray-900 font-mono uppercase">
+                                                    {fee.student?.studentId || 'N/A'}
                                                 </div>
                                             </div>
                                         </td>
@@ -218,10 +275,16 @@ export default function Fees() {
                                         <td className="px-6 py-4 text-sm text-gray-600">
                                             {format(new Date(fee.paymentDate), 'MMM dd, yyyy · hh:mm a')}
                                         </td>
-                                        <td className="px-6 py-4 text-sm text-right flex justify-end">
-                                            <button onClick={() => handleDelete(fee._id)} className="text-gray-400 hover:text-red-600 p-2 hover:bg-red-50 rounded-lg transition-colors" title="Delete record">
-                                                <Trash2 className="h-4 w-4" />
-                                            </button>
+                                        <td className="px-6 py-4 text-sm text-right">
+                                            <div className="flex justify-end gap-1">
+                                                <button 
+                                                    onClick={() => handlePrint(fee)}
+                                                    className="text-gray-400 hover:text-indigo-600 p-2 hover:bg-indigo-50 rounded-lg transition-colors" 
+                                                    title="Print Receipt"
+                                                >
+                                                    <Printer className="h-4 w-4" />
+                                                </button>
+                                            </div>
                                         </td>
                                     </tr>
                                 ))

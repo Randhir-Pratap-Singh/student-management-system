@@ -4,7 +4,7 @@ export const getFees = async (req, res) => {
     try {
         const fees = await Fee.find().populate({
             path: 'student',
-            select: 'name email phone'
+            select: 'name email phone studentId'
         }).sort({ paymentDate: -1 });
         res.json(fees);
     } catch (error) {
@@ -33,11 +33,3 @@ export const addFee = async (req, res) => {
     }
 };
 
-export const deleteFee = async (req, res) => {
-    try {
-        await Fee.findByIdAndDelete(req.params.id);
-        res.json({ message: 'Fee record removed' });
-    } catch (error) {
-        res.status(500).json({ message: error.message });
-    }
-};

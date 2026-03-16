@@ -5,6 +5,10 @@ const studentSchema = new mongoose.Schema({
         type: String,
         required: true,
     },
+    studentId: {
+        type: String,
+        unique: true,
+    },
     email: {
         type: String,
     },

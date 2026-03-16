@@ -5,7 +5,10 @@ export const getStudents = async (req, res) => {
     try {
         const students = await Student.find()
             .populate('course', 'name totalFees')
-            .populate('batch', 'name timings');
+            .populate('batch', 'name timings')
+            .sort({ status: 1, createdAt: -1 }); // 'active' comes before 'inactive' alphabetically, but 'completed' would be between.
+            // Better to use a custom sort or specific weights if multiple statuses exist beyond active/inactive.
+            // Since User only mentioned active/inactive, alphabetically 'active' < 'inactive'.
 
         // Fetch all fees related to the retrieved students
         const studentIds = students.map(s => s._id);
@@ -42,8 +45,17 @@ export const getStudents = async (req, res) => {
 export const createStudent = async (req, res) => {
     try {
         const { name, email, phone, address, course, batch } = req.body;
+
+        // Generate auto-incrementing studentId (001, 002, ...)
+        const lastStudent = await Student.findOne().sort({ createdAt: -1 });
+        let newId = '001';
+        if (lastStudent && lastStudent.studentId) {
+            const lastIdNum = parseInt(lastStudent.studentId);
+            newId = (lastIdNum + 1).toString().padStart(3, '0');
+        }
+
         const student = await Student.create({
-            name, email, phone, address, course, batch
+            name, studentId: newId, email, phone, address, course, batch
         });
 
         // Populate before sending response
