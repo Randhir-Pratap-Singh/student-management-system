@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Plus, Trash2, Edit2, Search } from 'lucide-react';
+import { Plus, UserCheck, UserMinus, Search } from 'lucide-react';
 import api from '../lib/axios';
 import toast from 'react-hot-toast';
 import { format } from 'date-fns';
@@ -10,6 +10,7 @@ export default function Students() {
     const [batches, setBatches] = useState([]);
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [searchTerm, setSearchTerm] = useState('');
+    const [confirmModal, setConfirmModal] = useState({ isOpen: false, student: null });
 
     const [formData, setFormData] = useState({
         name: '', email: '', phone: '', address: '', course: '', batch: ''
@@ -58,14 +59,23 @@ export default function Students() {
         }
     };
 
-    const handleDelete = async (id) => {
-        if (!window.confirm('Are you sure you want to delete this student?')) return;
+    const handleToggleStatus = (student) => {
+        setConfirmModal({ isOpen: true, student });
+    };
+
+    const confirmStatusToggle = async () => {
+        const student = confirmModal.student;
+        const newStatus = student.status === 'active' ? 'inactive' : 'active';
+        
         try {
-            await api.delete(`/students/${id}`);
-            toast.success('Student deleted');
-            fetchData();
+            const res = await api.put(`/students/${student._id}`, { status: newStatus });
+            // Update local state immediately for better UX
+            setStudents(prev => prev.map(s => s._id === student._id ? { ...s, status: res.data.status } : s));
+            toast.success(`Student status updated to ${newStatus}`);
+            setConfirmModal({ isOpen: false, student: null });
+            fetchData(); // Sync everything else
         } catch (error) {
-            toast.error('Failed to delete student');
+            toast.error('Failed to update student status');
         }
     };
 
@@ -159,11 +169,54 @@ export default function Students() {
                 </div>
             )}
 
+            {/* Status Change Confirmation Modal */}
+            {confirmModal.isOpen && (
+                <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-[60] p-4 backdrop-blur-sm animate-in fade-in duration-200">
+                    <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden animate-in zoom-in-95 duration-200">
+                        <div className="p-8 text-center">
+                            <div className={`mx-auto flex h-16 w-16 items-center justify-center rounded-full mb-6 ${
+                                confirmModal.student?.status === 'active' ? 'bg-amber-100 text-amber-600' : 'bg-emerald-100 text-emerald-600'
+                            }`}>
+                                {confirmModal.student?.status === 'active' ? (
+                                    <UserMinus className="h-8 w-8" />
+                                ) : (
+                                    <UserCheck className="h-8 w-8" />
+                                )}
+                            </div>
+                            <h3 className="text-xl font-bold text-gray-900 mb-2">Confirm Status Change</h3>
+                            <p className="text-gray-500">
+                                Are you sure you want to change <span className="font-semibold text-gray-900">{confirmModal.student?.name}'s</span> status to 
+                                <span className={`mx-1 font-bold ${confirmModal.student?.status === 'active' ? 'text-amber-600' : 'text-emerald-600'}`}>
+                                    {confirmModal.student?.status === 'active' ? 'Inactive' : 'Active'}
+                                </span>?
+                            </p>
+                        </div>
+                        <div className="bg-gray-50 p-4 px-6 flex flex-col sm:flex-row gap-3 border-t border-gray-100">
+                            <button 
+                                onClick={() => setConfirmModal({ isOpen: false, student: null })}
+                                className="flex-1 px-4 py-2.5 text-sm font-semibold text-gray-700 bg-white border border-gray-300 rounded-xl hover:bg-gray-50 transition-all"
+                            >
+                                No, Keep it
+                            </button>
+                            <button 
+                                onClick={confirmStatusToggle}
+                                className={`flex-1 px-4 py-2.5 text-sm font-semibold text-white rounded-xl shadow-lg transition-all transform active:scale-95 ${
+                                    confirmModal.student?.status === 'active' ? 'bg-amber-600 hover:bg-amber-700' : 'bg-emerald-600 hover:bg-emerald-700'
+                                }`}
+                            >
+                                Yes, Change Status
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
             <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
                 <div className="overflow-x-auto">
                     <table className="w-full text-left whitespace-nowrap">
                         <thead>
                             <tr className="bg-gray-50/50 border-b border-gray-200">
+                                <th className="px-6 py-4 text-xs font-semibold text-gray-500 uppercase tracking-wider w-16">ID</th>
                                 <th className="px-6 py-4 text-xs font-semibold text-gray-500 uppercase tracking-wider">Student Profile</th>
                                 <th className="px-6 py-4 text-xs font-semibold text-gray-500 uppercase tracking-wider">Contact</th>
                                 <th className="px-6 py-4 text-xs font-semibold text-gray-500 uppercase tracking-wider">Course Info</th>
@@ -186,6 +239,11 @@ export default function Students() {
                                 filteredStudents.map((student) => (
                                     <tr key={student._id} className="hover:bg-gray-50/50 transition-colors">
                                         <td className="px-6 py-4">
+                                            <div className="text-xs font-bold text-gray-900 font-mono bg-gray-100 px-2 py-1 rounded inline-block">
+                                                {student.studentId || '---'}
+                                            </div>
+                                        </td>
+                                        <td className="px-6 py-4">
                                             <div className="flex items-center">
                                                 <div className="h-10 w-10 flex-shrink-0 rounded-full bg-primary/10 flex items-center justify-center text-primary font-bold">
                                                     {student.name.charAt(0).toUpperCase()}
@@ -202,7 +260,9 @@ export default function Students() {
                                         </td>
                                         <td className="px-6 py-4">
                                             <div className="text-sm text-gray-900">{student.course?.name || 'Unknown'}</div>
-                                            <div className="text-xs text-gray-500">{student.batch?.name || 'No Batch'}</div>
+                                            <div className={`text-xs ${!student.batch?.name ? 'text-red-600 font-medium' : 'text-gray-500'}`}>
+                                                {student.batch?.name || 'Batch Closed'}
+                                            </div>
                                         </td>
                                         <td className="px-6 py-4">
                                             <div className="text-sm font-medium text-gray-900">
@@ -224,8 +284,20 @@ export default function Students() {
                                         </td>
                                         <td className="px-6 py-4 text-sm text-right">
                                             <div className="flex justify-end gap-2">
-                                                <button onClick={() => handleDelete(student._id)} className="text-gray-400 hover:text-red-600 p-2 hover:bg-red-50 rounded-lg transition-colors" title="Delete">
-                                                    <Trash2 className="h-4 w-4" />
+                                                <button 
+                                                    onClick={() => handleToggleStatus(student)} 
+                                                    className={`p-2 rounded-lg transition-colors ${
+                                                        student.status === 'active' 
+                                                        ? 'text-gray-400 hover:text-amber-600 hover:bg-amber-50' 
+                                                        : 'text-gray-400 hover:text-emerald-600 hover:bg-emerald-50'
+                                                    }`}
+                                                    title={student.status === 'active' ? 'Deactivate' : 'Activate'}
+                                                >
+                                                    {student.status === 'active' ? (
+                                                        <UserMinus className="h-4 w-4" />
+                                                    ) : (
+                                                        <UserCheck className="h-4 w-4" />
+                                                    )}
                                                 </button>
                                             </div>
                                         </td>

@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Plus, Trash2, Edit2 } from 'lucide-react';
+import { Plus, Trash2, Edit2, AlertTriangle } from 'lucide-react';
 import api from '../lib/axios';
 import toast from 'react-hot-toast';
 import { format } from 'date-fns';
@@ -11,6 +11,8 @@ export default function Batches() {
     const [isEditModalOpen, setIsEditModalOpen] = useState(false);
     const [editData, setEditData] = useState({ id: '', timings: '' });
     const [formData, setFormData] = useState({ course: '', name: '', timings: '', startDate: '', teacherName: '' });
+    const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
+    const [batchToDelete, setBatchToDelete] = useState(null);
 
     useEffect(() => {
         fetchData();
@@ -42,11 +44,17 @@ export default function Batches() {
         }
     };
 
-    const handleDelete = async (id) => {
-        if (!window.confirm('Are you sure you want to delete this batch?')) return;
+    const handleDelete = (id) => {
+        setBatchToDelete(id);
+        setIsDeleteModalOpen(true);
+    };
+
+    const confirmDelete = async () => {
         try {
-            await api.delete(`/batches/${id}`);
-            toast.success('Batch deleted');
+            await api.delete(`/batches/${batchToDelete}`);
+            toast.success('Batch deleted successfully');
+            setIsDeleteModalOpen(false);
+            setBatchToDelete(null);
             fetchData();
         } catch (error) {
             toast.error('Failed to delete batch');
@@ -200,6 +208,41 @@ export default function Batches() {
                                 </button>
                             </div>
                         </form>
+                    </div>
+                </div>
+            )}
+
+            {isDeleteModalOpen && (
+                <div className="fixed inset-0 bg-black/50 flex flex-col items-center justify-center z-[60] p-4">
+                    <div className="bg-white rounded-xl shadow-xl w-full max-w-sm p-6 animate-in fade-in zoom-in-95">
+                        <div className="flex flex-col items-center text-center space-y-4">
+                            <div className="w-12 h-12 bg-red-100 rounded-full flex items-center justify-center">
+                                <AlertTriangle className="h-6 w-6 text-red-600" />
+                            </div>
+                            <div>
+                                <h2 className="text-xl font-bold text-gray-900">Confirm Deletion</h2>
+                                <p className="text-sm text-gray-500 mt-2">
+                                    Are you sure you want to delete this batch? This action cannot be undone.
+                                </p>
+                            </div>
+                        </div>
+                        <div className="flex gap-3 mt-8">
+                            <button
+                                onClick={() => {
+                                    setIsDeleteModalOpen(false);
+                                    setBatchToDelete(null);
+                                }}
+                                className="flex-1 px-4 py-2.5 text-sm font-medium text-gray-700 bg-gray-50 hover:bg-gray-100 rounded-lg transition-colors border border-gray-200"
+                            >
+                                Cancel
+                            </button>
+                            <button
+                                onClick={confirmDelete}
+                                className="flex-1 px-4 py-2.5 text-sm font-medium text-white bg-red-600 hover:bg-red-700 rounded-lg transition-colors shadow-sm"
+                            >
+                                Delete Batch
+                            </button>
+                        </div>
                     </div>
                 </div>
             )}
