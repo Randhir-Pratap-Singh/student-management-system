@@ -1,11 +1,13 @@
 import { useState, useEffect } from 'react';
-import { Plus, Trash2, Edit } from 'lucide-react';
+import { Plus, Trash2, Edit, AlertTriangle } from 'lucide-react';
 import api from '../lib/axios';
 import toast from 'react-hot-toast';
 
 export default function Courses() {
     const [courses, setCourses] = useState([]);
     const [isModalOpen, setIsModalOpen] = useState(false);
+    const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
+    const [courseToDelete, setCourseToDelete] = useState(null);
     const [formData, setFormData] = useState({ name: '', duration: '', totalFees: '', description: '' });
 
     useEffect(() => {
@@ -34,14 +36,21 @@ export default function Courses() {
         }
     };
 
-    const handleDelete = async (id) => {
-        if (!window.confirm('Are you sure you want to delete this course?')) return;
+    const handleDelete = (course) => {
+        setCourseToDelete(course);
+        setIsDeleteModalOpen(true);
+    };
+
+    const confirmDelete = async () => {
+        if (!courseToDelete) return;
         try {
-            await api.delete(`/courses/${id}`);
-            toast.success('Course deleted');
+            await api.delete(`/courses/${courseToDelete._id}`);
+            toast.success('Course deleted successfully');
+            setIsDeleteModalOpen(false);
+            setCourseToDelete(null);
             fetchCourses();
         } catch (error) {
-            toast.error('Failed to delete course');
+            toast.error(error.response?.data?.message || 'Failed to delete course');
         }
     };
 
@@ -116,7 +125,7 @@ export default function Courses() {
                                         <td className="px-6 py-4 text-sm text-gray-600">₹{course.totalFees}</td>
                                         <td className="px-6 py-4 text-sm text-gray-500 truncate max-w-xs">{course.description || '-'}</td>
                                         <td className="px-6 py-4 text-sm text-right space-x-2 flex justify-end">
-                                            <button onClick={() => handleDelete(course._id)} className="text-red-600 hover:text-red-900 p-1 hover:bg-red-50 rounded transition-colors" title="Delete">
+                                            <button onClick={() => handleDelete(course)} className="text-red-600 hover:text-red-900 p-1 hover:bg-red-50 rounded transition-colors" title="Delete">
                                                 <Trash2 className="h-4 w-4" />
                                             </button>
                                         </td>
@@ -127,6 +136,37 @@ export default function Courses() {
                     </table>
                 </div>
             </div>
+            {/* Delete Confirmation Modal */}
+            {isDeleteModalOpen && (
+                <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-[60] p-4 backdrop-blur-sm animate-in fade-in duration-200">
+                    <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden animate-in zoom-in-95 duration-200">
+                        <div className="p-8 text-center">
+                            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-red-100 text-red-600 mb-6">
+                                <AlertTriangle className="h-8 w-8" />
+                            </div>
+                            <h3 className="text-xl font-bold text-gray-900 mb-2">Confirm Deletion</h3>
+                            <p className="text-gray-500">
+                                Are you sure you want to delete the course <span className="font-semibold text-gray-900">"{courseToDelete?.name}"</span>? 
+                                This action cannot be undone and will fail if there are active students or batches.
+                            </p>
+                        </div>
+                        <div className="bg-gray-50 p-4 px-6 flex flex-col sm:flex-row gap-3 border-t border-gray-100">
+                            <button 
+                                onClick={() => { setIsDeleteModalOpen(false); setCourseToDelete(null); }}
+                                className="flex-1 px-4 py-2.5 text-sm font-semibold text-gray-700 bg-white border border-gray-300 rounded-xl hover:bg-gray-50 transition-all"
+                            >
+                                Cancel
+                            </button>
+                            <button 
+                                onClick={confirmDelete}
+                                className="flex-1 px-4 py-2.5 text-sm font-semibold text-white bg-red-600 rounded-xl shadow-lg hover:bg-red-700 transition-all transform active:scale-95"
+                            >
+                                Delete Course
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
         </div>
     );
 }
