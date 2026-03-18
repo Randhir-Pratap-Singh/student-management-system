@@ -15,9 +15,13 @@ export default function Login() {
         e.preventDefault();
         setIsLoading(true);
         try {
-            await login(username, password);
+            const user = await login(username, password);
             toast.success('Logged in successfully');
-            navigate('/dashboard');
+            if (user.role === 'student') {
+                navigate('/test-series');
+            } else {
+                navigate('/dashboard');
+            }
         } catch (error) {
             toast.error(error.response?.data?.message || 'Failed to login');
         } finally {
@@ -33,7 +37,7 @@ export default function Login() {
                         Institute Management
                     </h2>
                     <p className="mt-2 text-center text-sm text-gray-500">
-                        Sign in to manage students, batches, and fees
+                        Sign in to access your dashboard
                     </p>
                 </div>
                 <form className="mt-8 space-y-6" onSubmit={handleSubmit}>
@@ -48,7 +52,7 @@ export default function Login() {
                                 type="text"
                                 required
                                 className="appearance-none rounded-lg relative block w-full px-3 py-3 pl-10 border border-gray-300 placeholder-gray-500 text-gray-900 focus:outline-none focus:ring-primary focus:border-primary focus:z-10 sm:text-sm"
-                                placeholder="Admin Username"
+                                placeholder="Username or Student ID"
                                 value={username}
                                 onChange={(e) => setUsername(e.target.value)}
                             />
@@ -63,11 +67,17 @@ export default function Login() {
                                 type="password"
                                 required
                                 className="appearance-none rounded-lg relative block w-full px-3 py-3 pl-10 border border-gray-300 placeholder-gray-500 text-gray-900 focus:outline-none focus:ring-primary focus:border-primary focus:z-10 sm:text-sm"
-                                placeholder="Password"
+                                placeholder="Password (Phone No. for Students)"
                                 value={password}
                                 onChange={(e) => setPassword(e.target.value)}
                             />
                         </div>
+                    </div>
+                    
+                    <div className="bg-primary/5 p-4 rounded-lg border border-primary/10">
+                        <p className="text-xs text-gray-600 text-center">
+                            Students: Use your 3-digit ID (e.g., 005) and registered Phone Number to log in.
+                        </p>
                     </div>
 
                     <div>

@@ -1,5 +1,7 @@
 import { useState, useEffect } from 'react';
-import { Users, UserPlus, FileText, CheckCircle } from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
+import { Navigate } from 'react-router-dom';
+import { Users, UserPlus, FileText, ClipboardCheck } from 'lucide-react';
 import api from '../lib/axios';
 
 const StatCard = ({ title, value, icon: Icon, color }) => (
@@ -15,29 +17,34 @@ const StatCard = ({ title, value, icon: Icon, color }) => (
 );
 
 export default function Dashboard() {
+    const { user } = useAuth();
     const [stats, setStats] = useState({
         totalStudents: 0,
         totalBatches: 0,
         totalCourses: 0,
-        attendanceToday: 0
+        totalTestsAttempted: 0
     });
+
+    if (user?.role === 'student') {
+        return <Navigate to="/test-series" replace />;
+    }
 
     useEffect(() => {
         // In a real app, this would be a single dedicated endpoint
         const fetchStats = async () => {
             try {
-                const [students, batches, courses, attendance] = await Promise.all([
+                const [students, batches, courses, results] = await Promise.all([
                     api.get('/students'),
                     api.get('/batches'),
                     api.get('/courses'),
-                    api.get('/attendance')
+                    api.get('/test/results')
                 ]);
 
                 setStats({
                     totalStudents: students.data.length,
                     totalBatches: batches.data.length,
                     totalCourses: courses.data.length,
-                    attendanceToday: Math.floor(Math.random() * 80) + 20 // Dummy calculation for view
+                    totalTestsAttempted: results.data.length
                 });
             } catch (error) {
                 console.error('Failed to load stats', error);
@@ -72,9 +79,9 @@ export default function Dashboard() {
                     color="bg-purple-500"
                 />
                 <StatCard
-                    title="Attendance Rate (%)"
-                    value={`${stats.attendanceToday}%`}
-                    icon={CheckCircle}
+                    title="Tests Attempted"
+                    value={stats.totalTestsAttempted}
+                    icon={ClipboardCheck}
                     color="bg-orange-500"
                 />
             </div>

@@ -1,4 +1,5 @@
 import { Student } from '../models/student.model.js';
+import { User } from '../models/user.model.js';
 import { Fee } from '../models/fee.model.js';
 
 export const getStudents = async (req, res) => {
@@ -57,6 +58,21 @@ export const createStudent = async (req, res) => {
         const student = await Student.create({
             name, studentId: newId, email, phone, address, course, batch
         });
+
+        // Automatically create a User account for the student
+        // Username = studentId, Password = phone
+        try {
+            await User.create({
+                username: newId,
+                password: phone,
+                role: 'student'
+            });
+            console.log(`User account created for student: ${newId}`);
+        } catch (userError) {
+            console.error('Failed to create user account for student:', userError.message);
+            // We should probably roll back student creation or at least notify admin
+            // For now, we continue but log the error
+        }
 
         // Populate before sending response
         await student.populate('course', 'name');

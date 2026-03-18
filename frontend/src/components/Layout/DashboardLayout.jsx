@@ -8,7 +8,8 @@ import {
     CalendarCheck,
     LayoutDashboard,
     LogOut,
-    Menu
+    Menu,
+    ClipboardCheck
 } from 'lucide-react';
 import { useState } from 'react';
 import { cn } from '../../lib/utils';
@@ -19,13 +20,17 @@ export default function DashboardLayout() {
     const [isSidebarOpen, setSidebarOpen] = useState(true);
 
     const navigation = [
-        { name: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
-        { name: 'Students', href: '/students', icon: Users },
-        { name: 'Courses', href: '/courses', icon: BookOpen },
-        { name: 'Batches', href: '/batches', icon: Layers },
-        { name: 'Fees', href: '/fees', icon: IndianRupee },
-        { name: 'Attendance', href: '/attendance', icon: CalendarCheck },
+        { name: 'Dashboard', href: '/dashboard', icon: LayoutDashboard, role: 'admin' },
+        { name: 'Students', href: '/students', icon: Users, role: 'admin' },
+        { name: 'Courses', href: '/courses', icon: BookOpen, role: 'admin' },
+        { name: 'Batches', href: '/batches', icon: Layers, role: 'admin' },
+        { name: 'Fees', href: '/fees', icon: IndianRupee, role: 'admin' },
+        { name: 'Attendance', href: '/attendance', icon: CalendarCheck, role: 'admin' },
+        { name: 'Test Series', href: '/test-series', icon: ClipboardCheck },
+        { name: 'Results', href: '/test-series/results', icon: ClipboardCheck },
     ];
+
+    const filteredNavigation = navigation.filter(item => !item.role || item.role === user?.role);
 
     const handleLogout = async () => {
         await logout();
@@ -51,7 +56,7 @@ export default function DashboardLayout() {
                 </div>
 
                 <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
-                    {navigation.map((item) => {
+                    {filteredNavigation.map((item) => {
                         const Icon = item.icon;
                         return (
                             <NavLink

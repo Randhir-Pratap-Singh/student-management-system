@@ -9,6 +9,7 @@ import courseRoutes from './routes/course.routes.js';
 import batchRoutes from './routes/batch.routes.js';
 import feeRoutes from './routes/fee.routes.js';
 import attendanceRoutes from './routes/attendance.routes.js';
+import testRoutes from './routes/test.routes.js';
 
 dotenv.config();
 
@@ -31,6 +32,7 @@ app.use('/api/courses', courseRoutes);
 app.use('/api/batches', batchRoutes);
 app.use('/api/fees', feeRoutes);
 app.use('/api/attendance', attendanceRoutes);
+app.use('/api/test', testRoutes);
 
 const PORT = process.env.PORT || 5000;
 app.listen(PORT, () => console.log(`Server running on port ${PORT}`));
