@@ -12,7 +12,7 @@ export default function Fees() {
     const [selectedFeeForPrint, setSelectedFeeForPrint] = useState(null);
 
     const [formData, setFormData] = useState({
-        student: '', amountPaid: '', paymentMode: 'Cash', receiptNumber: '', remarks: ''
+        student: '', amountPaid: '', paymentMode: 'Cash', remarks: ''
     });
 
     useEffect(() => {
@@ -40,7 +40,7 @@ export default function Fees() {
                 paymentDate: new Date()
             });
             toast.success('Fee record added successfully');
-            setFormData({ student: '', amountPaid: '', paymentMode: 'Cash', receiptNumber: '', remarks: '' });
+            setFormData({ student: '', amountPaid: '', paymentMode: 'Cash', remarks: '' });
             setIsModalOpen(false);
             fetchData();
         } catch (error) {
@@ -89,6 +89,10 @@ export default function Fees() {
                                 <div>
                                     <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-0.5">Student Name</p>
                                     <p className="text-base font-bold text-gray-900">{selectedFeeForPrint.student?.name}</p>
+                                </div>
+                                <div>
+                                    <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-0.5">Student ID</p>
+                                    <p className="text-base font-bold text-gray-900 font-mono">{selectedFeeForPrint.studentId || selectedFeeForPrint.student?.studentId}</p>
                                 </div>
                                 <div>
                                     <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-0.5">Contact Number</p>
@@ -195,17 +199,6 @@ export default function Fees() {
                                         <option value="Bank Transfer">Bank Transfer</option>
                                     </select>
                                 </div>
-                            </div>
-                            <div>
-                                <label className="block text-sm font-medium text-gray-700 mb-1.5">Receipt / Transaction ID</label>
-                                <input
-                                    required
-                                    type="text"
-                                    placeholder="e.g., REC-1024 / UTR-092..."
-                                    value={formData.receiptNumber}
-                                    onChange={e => setFormData({ ...formData, receiptNumber: e.target.value })}
-                                    className="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all uppercase"
-                                />
                             </div>
                             <div>
                                 <label className="block text-sm font-medium text-gray-700 mb-1.5">Remarks (Optional)</label>

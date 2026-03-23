@@ -6,6 +6,10 @@ const feeSchema = new mongoose.Schema({
         ref: 'Student',
         required: true,
     },
+    studentId: {
+        type: String, // Readable Student ID (e.g., 001)
+        required: true,
+    },
     amountPaid: {
         type: Number,
         required: true,

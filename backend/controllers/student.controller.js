@@ -45,7 +45,7 @@ export const getStudents = async (req, res) => {
 
 export const createStudent = async (req, res) => {
     try {
-        const { name, email, phone, address, course, batch } = req.body;
+        const { name, email, phone, address, course, batch, password } = req.body;
 
         // Generate auto-incrementing studentId (001, 002, ...)
         const lastStudent = await Student.findOne().sort({ createdAt: -1 });
@@ -55,16 +55,17 @@ export const createStudent = async (req, res) => {
             newId = (lastIdNum + 1).toString().padStart(3, '0');
         }
 
+        const randomPassword = Math.random().toString(36).slice(-8);
         const student = await Student.create({
-            name, studentId: newId, email, phone, address, course, batch
+            name, studentId: newId, email, phone, address, course, batch, password: password || randomPassword
         });
 
         // Automatically create a User account for the student
-        // Username = studentId, Password = phone
+        // Username = studentId, Password = provided password or default to randomPassword
         try {
             await User.create({
                 username: newId,
-                password: phone,
+                password: password || randomPassword,
                 role: 'student'
             });
             console.log(`User account created for student: ${newId}`);
@@ -100,9 +101,60 @@ export const updateStudentStatus = async (req, res) => {
 
 export const deleteStudent = async (req, res) => {
     try {
+        const student = await Student.findById(req.params.id);
+        if (!student) {
+            return res.status(404).json({ message: 'Student not found' });
+        }
+
+        // Delete associated user account
+        await User.findOneAndDelete({ username: student.studentId });
+        
+        // Delete student record
         await Student.findByIdAndDelete(req.params.id);
-        res.json({ message: 'Student removed' });
+        
+        res.json({ message: 'Student and associated user account removed' });
     } catch (error) {
         res.status(500).json({ message: error.message });
+    }
+};
+
+export const updateStudent = async (req, res) => {
+    try {
+        const { name, email, phone, address, course, batch, password } = req.body;
+        const studentId = req.params.id;
+
+        const student = await Student.findById(studentId);
+        if (!student) {
+            return res.status(404).json({ message: 'Student not found' });
+        }
+
+        // Update student details
+        student.name = name || student.name;
+        student.email = email || student.email;
+        student.phone = phone || student.phone;
+        student.address = address || student.address;
+        student.course = course || student.course;
+        student.batch = batch || student.batch;
+        if (password) {
+            student.password = password;
+        }
+
+        await student.save();
+
+        // Update/Sync User account if needed
+        if (password) {
+            const user = await User.findOne({ username: student.studentId });
+            if (user) {
+                user.password = password;
+                await user.save();
+            }
+        }
+
+        await student.populate('course', 'name');
+        await student.populate('batch', 'name');
+
+        res.json(student);
+    } catch (error) {
+        res.status(400).json({ message: error.message });
     }
 };

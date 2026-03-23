@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Plus, UserCheck, UserMinus, Search } from 'lucide-react';
+import { Plus, UserCheck, UserMinus, Search, Edit, Eye, EyeOff } from 'lucide-react';
 import api from '../lib/axios';
 import toast from 'react-hot-toast';
 import { format } from 'date-fns';
@@ -13,8 +13,11 @@ export default function Students() {
     const [confirmModal, setConfirmModal] = useState({ isOpen: false, student: null });
 
     const [formData, setFormData] = useState({
-        name: '', email: '', phone: '', address: '', course: '', batch: ''
+        name: '', email: '', phone: '', address: '', course: '', batch: '', password: ''
     });
+    const [editingStudent, setEditingStudent] = useState(null);
+    const [showPassword, setShowPassword] = useState(false);
+    const [visiblePasswords, setVisiblePasswords] = useState({}); // Track visibility per student ID
 
     const [filteredBatches, setFilteredBatches] = useState([]);
 
@@ -49,14 +52,34 @@ export default function Students() {
     const handleSubmit = async (e) => {
         e.preventDefault();
         try {
-            await api.post('/students', formData);
-            toast.success('Student added successfully');
-            setFormData({ name: '', email: '', phone: '', address: '', course: '', batch: '' });
+            if (editingStudent) {
+                await api.put(`/students/${editingStudent._id}`, formData);
+                toast.success('Student updated successfully');
+            } else {
+                await api.post('/students', formData);
+                toast.success('Student added successfully');
+            }
+            setFormData({ name: '', email: '', phone: '', address: '', course: '', batch: '', password: '' });
             setIsModalOpen(false);
+            setEditingStudent(null);
             fetchData();
         } catch (error) {
-            toast.error(error.response?.data?.message || 'Failed to add student');
+            toast.error(error.response?.data?.message || `Failed to ${editingStudent ? 'update' : 'add'} student`);
         }
+    };
+
+    const handleEdit = (student) => {
+        setEditingStudent(student);
+        setFormData({
+            name: student.name,
+            email: student.email || '',
+            phone: student.phone,
+            address: student.address || '',
+            course: student.course?._id || '',
+            batch: student.batch?._id || '',
+            password: student.password || ''
+        });
+        setIsModalOpen(true);
     };
 
     const handleToggleStatus = (student) => {
@@ -68,7 +91,7 @@ export default function Students() {
         const newStatus = student.status === 'active' ? 'inactive' : 'active';
         
         try {
-            const res = await api.put(`/students/${student._id}`, { status: newStatus });
+            const res = await api.put(`/students/status/${student._id}`, { status: newStatus });
             // Update local state immediately for better UX
             setStudents(prev => prev.map(s => s._id === student._id ? { ...s, status: res.data.status } : s));
             toast.success(`Student status updated to ${newStatus}`);
@@ -77,6 +100,13 @@ export default function Students() {
         } catch (error) {
             toast.error('Failed to update student status');
         }
+    };
+
+    const toggleTablePassword = (studentId) => {
+        setVisiblePasswords(prev => ({
+            ...prev,
+            [studentId]: !prev[studentId]
+        }));
     };
 
     const filteredStudents = students.filter(student =>
@@ -106,7 +136,11 @@ export default function Students() {
                         />
                     </div>
                     <button
-                        onClick={() => setIsModalOpen(true)}
+                        onClick={() => {
+                            setEditingStudent(null);
+                            setFormData({ name: '', email: '', phone: '', address: '', course: '', batch: '', password: '' });
+                            setIsModalOpen(true);
+                        }}
                         className="bg-primary hover:bg-primary/90 text-white px-4 py-2 rounded-lg text-sm font-medium flex items-center transition-colors shadow-sm whitespace-nowrap"
                     >
                         <Plus className="h-4 w-4 sm:mr-2" />
@@ -120,8 +154,8 @@ export default function Students() {
                     <div className="bg-white rounded-xl shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto animate-in fade-in zoom-in-95">
                         <div className="p-6 border-b border-gray-100 flex justify-between items-center sticky top-0 bg-white z-10">
                             <div>
-                                <h2 className="text-xl font-bold text-gray-900">New Admission</h2>
-                                <p className="text-sm text-gray-500 mt-1">Enter student details</p>
+                                <h2 className="text-xl font-bold text-gray-900">{editingStudent ? 'Edit Student' : 'New Admission'}</h2>
+                                <p className="text-sm text-gray-500 mt-1">{editingStudent ? 'Update student profile' : 'Enter student details'}</p>
                             </div>
                         </div>
                         <div className="p-6">
@@ -138,6 +172,26 @@ export default function Students() {
                                     <div>
                                         <label className="block text-sm font-medium text-gray-700 mb-1.5">Phone Number</label>
                                         <input required type="text" value={formData.phone} onChange={e => setFormData({ ...formData, phone: e.target.value })} className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all" />
+                                    </div>
+                                    <div>
+                                        <label className="block text-sm font-medium text-gray-700 mb-1.5">Password {editingStudent && <span className="text-xs font-normal text-gray-400 font-mono ml-2">(leave blank to keep current)</span>}</label>
+                                        <div className="relative">
+                                            <input 
+                                                required={!editingStudent} 
+                                                type={showPassword ? "text" : "password"} 
+                                                value={formData.password} 
+                                                onChange={e => setFormData({ ...formData, password: e.target.value })} 
+                                                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all pr-10" 
+                                                placeholder={editingStudent ? "Current password" : "Minimum 6 characters"} 
+                                            />
+                                            <button 
+                                                type="button" 
+                                                onClick={() => setShowPassword(!showPassword)}
+                                                className="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-400 hover:text-primary transition-colors"
+                                            >
+                                                {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                                            </button>
+                                        </div>
                                     </div>
                                     <div>
                                         <label className="block text-sm font-medium text-gray-700 mb-1.5">Course</label>
@@ -161,7 +215,9 @@ export default function Students() {
 
                                 <div className="flex justify-end gap-3 pt-4 border-t border-gray-100">
                                     <button type="button" onClick={() => setIsModalOpen(false)} className="px-5 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-100 rounded-lg transition-colors">Cancel</button>
-                                    <button type="submit" className="px-5 py-2.5 text-sm font-medium text-white bg-primary hover:bg-primary/90 rounded-lg transition-colors shadow-sm">Admit Student</button>
+                                    <button type="submit" className="px-5 py-2.5 text-sm font-medium text-white bg-primary hover:bg-primary/90 rounded-lg transition-colors shadow-sm">
+                                        {editingStudent ? 'Update Student' : 'Admit Student'}
+                                    </button>
                                 </div>
                             </form>
                         </div>
@@ -219,6 +275,7 @@ export default function Students() {
                                 <th className="px-6 py-4 text-xs font-semibold text-gray-500 uppercase tracking-wider w-16">ID</th>
                                 <th className="px-6 py-4 text-xs font-semibold text-gray-500 uppercase tracking-wider">Student Profile</th>
                                 <th className="px-6 py-4 text-xs font-semibold text-gray-500 uppercase tracking-wider">Contact</th>
+                                <th className="px-6 py-4 text-xs font-semibold text-gray-500 uppercase tracking-wider">Credentials</th>
                                 <th className="px-6 py-4 text-xs font-semibold text-gray-500 uppercase tracking-wider">Course Info</th>
                                 <th className="px-6 py-4 text-xs font-semibold text-gray-500 uppercase tracking-wider">Fees / Due</th>
                                 <th className="px-6 py-4 text-xs font-semibold text-gray-500 uppercase tracking-wider">Status</th>
@@ -259,6 +316,33 @@ export default function Students() {
                                             <div className="text-xs text-gray-500">{student.email || 'N/A'}</div>
                                         </td>
                                         <td className="px-6 py-4">
+                                            <div className="flex flex-col gap-1">
+                                                <div className="flex items-center gap-2">
+                                                    <span className="text-xs font-medium text-gray-500">UID:</span>
+                                                    <span className="text-xs font-bold text-primary font-mono">{student.studentId}</span>
+                                                </div>
+                                                <div className="flex items-center gap-2">
+                                                    <span className="text-xs font-medium text-gray-500">Pass:</span>
+                                                    <div className="flex items-center gap-1.5 group">
+                                                        <span className="text-xs font-mono tracking-widest text-gray-600">
+                                                            {visiblePasswords[student._id] 
+                                                                ? (student.password || '••••••') 
+                                                                : '••••••'}
+                                                        </span>
+                                                        <button 
+                                                            onClick={() => toggleTablePassword(student._id)}
+                                                            className="p-0.5 hover:bg-gray-100 rounded transition-colors"
+                                                            title={visiblePasswords[student._id] ? "Hide Password" : "Show Password"}
+                                                        >
+                                                            {visiblePasswords[student._id] 
+                                                                ? <EyeOff className="h-3 w-3 text-primary" /> 
+                                                                : <Eye className="h-3 w-3 text-gray-300 hover:text-gray-500" />}
+                                                        </button>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </td>
+                                        <td className="px-6 py-4">
                                             <div className="text-sm text-gray-900">{student.course?.name || 'Unknown'}</div>
                                             <div className={`text-xs ${!student.batch?.name ? 'text-red-600 font-medium' : 'text-gray-500'}`}>
                                                 {student.batch?.name || 'Batch Closed'}
@@ -284,6 +368,13 @@ export default function Students() {
                                         </td>
                                         <td className="px-6 py-4 text-sm text-right">
                                             <div className="flex justify-end gap-2">
+                                                <button 
+                                                    onClick={() => handleEdit(student)}
+                                                    className="p-2 text-gray-400 hover:text-primary hover:bg-primary/5 rounded-lg transition-colors"
+                                                    title="Edit Student"
+                                                >
+                                                    <Edit className="h-4 w-4" />
+                                                </button>
                                                 <button 
                                                     onClick={() => handleToggleStatus(student)} 
                                                     className={`p-2 rounded-lg transition-colors ${

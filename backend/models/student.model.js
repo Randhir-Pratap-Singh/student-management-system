@@ -35,6 +35,9 @@ const studentSchema = new mongoose.Schema({
         type: String,
         enum: ['active', 'inactive', 'completed'],
         default: 'active',
+    },
+    password: {
+        type: String, // Stored for administrative view
     }
 }, { timestamps: true });
 
